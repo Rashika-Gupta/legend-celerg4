@@ -35,26 +35,26 @@ include(${Geant4_USE_FILE})
 # accidentally.
 #
 set(legend_celer_sources
-  ActionInitialization.cc
-  CelerOpticalGunRunner.cc
-  CeleritasSetup.cc
-  DetectorConstruction.cc
-  EventAction.cc
-  EventOutput.cc
-  FiberSensitiveDetector.cc
-  OpticalOffloadMode.cc
-  PhysicsList.cc
-  PrimaryGeneratorAction.cc
-  RunAction.cc
-  TrackingAction.cc
-  SipmSensitiveDetector.cc
+  src/ActionInitialization.cc
+  src/CelerOpticalGunRunner.cc
+  src/CeleritasSetup.cc
+  src/DetectorConstruction.cc
+  src/EventAction.cc
+  src/EventOutput.cc
+  src/FiberSensitiveDetector.cc
+  src/OpticalOffloadMode.cc
+  src/PhysicsList.cc
+  src/PrimaryGeneratorAction.cc
+  src/RunAction.cc
+  src/TrackingAction.cc
+  src/SipmSensitiveDetector.cc
 )
 
 #----------------------------------------------------------------------------
 # Add the executable, and link it to the Geant4 libraries
 #
 add_executable(legend_celer legend_celer.cc ${legend_celer_sources})
-target_include_directories(legend_celer PRIVATE ${PROJECT_SOURCE_DIR})
+target_include_directories(legend_celer PRIVATE ${PROJECT_SOURCE_DIR/src})
 
 #----------------------------------------------------------------------------
 # Link Celeritas libraries
@@ -69,6 +69,7 @@ endif()
 target_link_libraries(legend_celer PRIVATE
   Celeritas::celeritas
   Celeritas::G4
+  nlohmann_json::nlohmann_json
   ${Geant4_LIBRARIES}
 )
 #----------------------------------------------------------------------------
