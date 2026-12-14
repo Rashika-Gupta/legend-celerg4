@@ -6,13 +6,22 @@
 # Geant4 analysis supports CSV, ROOT, and HDF5 output extensions.
 /legend/output/file legend.root
 
-# Fixed-energy isotropic optical photons (128 nm LAr scintillation)
-/legend/gun/photons 10
+# Fixed-energy optical photons (128 nm LAr scintillation)
+/legend/gun/photons 1
 /legend/gun/energy 9.69 eV
 
-# Source point: default depends on LEGEND_SENSDET (sipm or fiber).
-# Add points to override it; event i uses point (i mod N).
+# Choose one spatial distribution.
+/legend/gun/spatialMode point
+/legend/gun/spatialMode uniform_box
+/legend/gun/boxLower 29 -1 -326 mm
+/legend/gun/boxUpper 31 1 -324 mm
+
 #/legend/gun/addPosition 52.75 0 349.12 mm
 #/legend/gun/addPosition 30 0 -325 mm
+#/legend/gun/addPosition 850 184.9 135 mm
 
-/run/beamOn 10
+# Choose one angular distribution. The direction is ignored for isotropic.
+#/legend/gun/angularMode isotropic
+/legend/gun/angularMode fixed
+/legend/gun/direction -1 0 0
+/run/beamOn 1

@@ -26,7 +26,10 @@ namespace legend
 {
   //---------------------------------------------------------------------------//
   /*!
-   * Fire fixed-energy isotropic optical photons from a list of source points.
+   * Fire fixed-energy optical photons from a list of source points.
+   *
+   * Photon directions can be sampled isotropically or fixed to a configured
+   * direction with \c /legend/gun/angularMode.
    *
    * Event \em i uses source position <em>i mod N</em>, so a run of
    * <em>k N</em> events visits every position \em k times. Positions are added
@@ -43,11 +46,23 @@ namespace legend
     //! Generate the optical photons for one Geant4 event.
     void GeneratePrimaries(G4Event *event) final;
 
+    //! Validate the shared Geant4/Celeritas source configuration.
+    void validate() const;
+
     //! Append a source point (messenger command).
     void add_position(G4ThreeVector position);
 
     //! Remove all added source points (messenger command).
     void clear_positions();
+
+    //! Whether every event distributes photons across all source points.
+    bool distribute_positions() const { return distribute_positions_; }
+
+    //! Number of explicitly configured source points.
+    std::size_t num_positions() const { return positions_.size(); }
+
+    //! Explicitly configured source points.
+    std::vector<G4ThreeVector> const &positions() const { return positions_; }
 
     //! Photon count used to configure the gun (messenger-configurable).
     G4int num_photons() const { return num_photons_; }
@@ -58,6 +73,21 @@ namespace legend
     //! Source point used by an event.
     G4ThreeVector const &position(G4int event_id) const;
 
+    //! Angular mode used to configure the gun.
+    G4String const &angular_mode() const { return angular_mode_; }
+
+    //! Direction used when the angular mode is fixed.
+    G4ThreeVector const &direction() const { return direction_; }
+
+    //! Spatial distribution used to configure the gun.
+    G4String const &spatial_mode() const { return spatial_mode_; }
+
+    //! Lower corner used when the spatial mode is uniform_box.
+    G4ThreeVector const &box_lower() const { return box_lower_; }
+
+    //! Upper corner used when the spatial mode is uniform_box.
+    G4ThreeVector const &box_upper() const { return box_upper_; }
+
   private:
     OpticalOffloadMode offload_mode_;
     G4int num_photons_{1000};
@@ -66,6 +96,12 @@ namespace legend
     std::vector<G4ThreeVector> positions_;
     std::unique_ptr<G4GenericMessenger> messenger_;
     std::unique_ptr<G4UImessenger> add_position_messenger_;
+    G4String angular_mode_{"isotropic"};
+    G4ThreeVector direction_{0, 0, 1};
+    G4String spatial_mode_{"point"};
+    G4ThreeVector box_lower_;
+    G4ThreeVector box_upper_;
+    bool distribute_positions_{false};
   };
 
   //---------------------------------------------------------------------------//

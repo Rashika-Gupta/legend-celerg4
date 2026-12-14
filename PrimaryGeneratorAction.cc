@@ -44,6 +44,16 @@ namespace legend
         }
 
         //---------------------------------------------------------------------------//
+        //! Sample a point uniformly inside an axis-aligned box.
+        G4ThreeVector sample_uniform_box(G4ThreeVector const &lower,
+                                         G4ThreeVector const &upper)
+        {
+            return {lower.x() + (upper.x() - lower.x()) * G4UniformRand(),
+                    lower.y() + (upper.y() - lower.y()) * G4UniformRand(),
+                    lower.z() + (upper.z() - lower.z()) * G4UniformRand()};
+        }
+
+        //---------------------------------------------------------------------------//
         //! Sample a random polarization perpendicular to a direction.
         G4ThreeVector sample_polarization(G4ThreeVector const &direction)
         {
@@ -113,6 +123,10 @@ namespace legend
     {
         g_instance = this;
 
+        G4ThreeVector const half_width{0.5 * mm, 0.5 * mm, 0.5 * mm};
+        box_lower_ = default_position_ - half_width;
+        box_upper_ = default_position_ + half_width;
+
         messenger_->DeclareProperty(
             "photons", num_photons_, "Optical photons generated per event");
         messenger_->DeclarePropertyWithUnit(
@@ -120,9 +134,30 @@ namespace legend
         messenger_->DeclarePropertyWithUnit(
             "position", "mm", default_position_,
             "Source point used when no positions were added");
+        auto &spatial_mode = messenger_->DeclareProperty(
+            "spatialMode",
+            spatial_mode_,
+            "Photon spatial distribution: point or uniform_box");
+        spatial_mode.SetCandidates("point uniform_box");
+        messenger_->DeclarePropertyWithUnit(
+            "boxLower", "mm", box_lower_, "Lower corner of the uniform box");
+        messenger_->DeclarePropertyWithUnit(
+            "boxUpper", "mm", box_upper_, "Upper corner of the uniform box");
         messenger_->DeclareMethod("clearPositions",
                                   &PrimaryGeneratorAction::clear_positions,
                                   "Remove all added source points");
+        messenger_->DeclareProperty(
+            "distributePositions",
+            distribute_positions_,
+            "Distribute each event's photons across all added positions");
+        auto &mode = messenger_->DeclareProperty(
+            "angularMode",
+            angular_mode_,
+            "Photon angular distribution: isotropic or fixed");
+        mode.SetCandidates("isotropic fixed");
+
+        messenger_->DeclareProperty(
+            "direction", direction_, "Direction vector for fixed angular mode");
         add_position_messenger_ = std::make_unique<AddPositionMessenger>(this);
     }
 
@@ -142,6 +177,30 @@ namespace legend
 
     //---------------------------------------------------------------------------//
 
+    void PrimaryGeneratorAction::validate() const
+    {
+        CELER_VALIDATE(num_photons_ > 0,
+                       << "optical gun photon count must be positive");
+        CELER_VALIDATE(energy_ > 0,
+                       << "optical gun energy must be positive");
+        CELER_VALIDATE(angular_mode_ == "isotropic" || angular_mode_ == "fixed",
+                       << "Invalid optical gun angular mode '" << angular_mode_
+                       << "'");
+        CELER_VALIDATE(angular_mode_ != "fixed" || direction_.mag2() > 0,
+                       << "Fixed optical gun direction must be nonzero");
+        CELER_VALIDATE(spatial_mode_ == "point"
+                           || spatial_mode_ == "uniform_box",
+                       << "Invalid optical gun spatial mode '" << spatial_mode_
+                       << "'");
+        CELER_VALIDATE(spatial_mode_ != "uniform_box"
+                           || (box_lower_.x() <= box_upper_.x()
+                               && box_lower_.y() <= box_upper_.y()
+                               && box_lower_.z() <= box_upper_.z()),
+                       << "Uniform-box lower corner must not exceed upper corner");
+    }
+
+    //---------------------------------------------------------------------------//
+
     void PrimaryGeneratorAction::GeneratePrimaries(G4Event *event)
     {
         CELER_EXPECT(event);
@@ -152,24 +211,57 @@ namespace legend
             return;
         }
 
-        CELER_VALIDATE(num_photons_ > 0,
-                       << "optical gun photon count must be positive");
-        CELER_VALIDATE(energy_ > 0,
-                       << "optical gun energy must be positive");
+        this->validate();
+        bool const fixed = angular_mode_ == "fixed";
+        bool const uniform_box = spatial_mode_ == "uniform_box";
 
-        auto const &pos = this->position(event->GetEventID());
         auto const gen_start = std::chrono::steady_clock::now();
-        auto *vertex = new G4PrimaryVertex(pos, 0);
-        for (G4int i = 0; i < num_photons_; ++i)
+
+        auto add_photons = [this, event, fixed](G4ThreeVector const &pos,
+                                                G4int count)
         {
-            G4ThreeVector const direction = sample_isotropic();
-            auto *primary = new G4PrimaryParticle(G4OpticalPhoton::Definition());
-            primary->SetKineticEnergy(energy_);
-            primary->SetMomentumDirection(direction);
-            primary->SetPolarization(sample_polarization(direction));
-            vertex->SetPrimary(primary);
+            if (count == 0)
+            {
+                return;
+            }
+
+            auto *vertex = new G4PrimaryVertex(pos, 0);
+            for (G4int i = 0; i < count; ++i)
+            {
+                G4ThreeVector const direction
+                    = fixed ? direction_.unit() : sample_isotropic();
+                auto *primary
+                    = new G4PrimaryParticle(G4OpticalPhoton::Definition());
+                primary->SetKineticEnergy(energy_);
+                primary->SetMomentumDirection(direction);
+                primary->SetPolarization(sample_polarization(direction));
+                vertex->SetPrimary(primary);
+            }
+            event->AddPrimaryVertex(vertex);
+        };
+
+        if (uniform_box)
+        {
+            for (G4int i = 0; i < num_photons_; ++i)
+            {
+                add_photons(sample_uniform_box(box_lower_, box_upper_), 1);
+            }
         }
-        event->AddPrimaryVertex(vertex);
+        else if (distribute_positions_ && !positions_.empty())
+        {
+            auto const num_positions = static_cast<G4int>(positions_.size());
+            G4int const count = num_photons_ / num_positions;
+            G4int const remainder = num_photons_ % num_positions;
+            for (std::size_t i = 0; i < positions_.size(); ++i)
+            {
+                add_photons(positions_[i], count + (i < remainder ? 1 : 0));
+            }
+        }
+        else
+        {
+            add_photons(this->position(event->GetEventID()), num_photons_);
+        }
+
         auto const gen_end = std::chrono::steady_clock::now();
         g_times.seconds += std::chrono::duration<double>(gen_end - gen_start).count();
         g_times.photons += num_photons_;
@@ -177,8 +269,21 @@ namespace legend
         g_awaiting_first_track = true;
 
         G4cout << "Event " << event->GetEventID() << ": " << num_photons_
-               << " photons of " << energy_ / eV << " eV at " << pos / mm
-               << " mm" << G4endl;
+               << " photons of " << energy_ / eV << " eV";
+        if (uniform_box)
+        {
+            G4cout << " uniformly sampled from box " << box_lower_ / mm
+                   << " to " << box_upper_ / mm << " mm";
+        }
+        else
+        {
+            G4cout << " from "
+                   << (distribute_positions_ && !positions_.empty()
+                           ? positions_.size()
+                           : std::size_t{1})
+                   << " source point(s)";
+        }
+        G4cout << G4endl;
     }
 
     //---------------------------------------------------------------------------//

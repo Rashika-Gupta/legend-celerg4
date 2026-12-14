@@ -23,6 +23,7 @@
 // Celeritas
 #include "accel/AlongStepFactory.hh"
 #include "celeritas/Quantities.hh"
+#include "celeritas/inp/Events.hh"
 #include "celeritas/inp/OpticalPhysics.hh"
 #include "celeritas/optical/DetectorData.hh"
 #include "corecel/Assert.hh"
@@ -181,15 +182,42 @@ namespace legend
         optical.detectors.callback = record_optical_hits;
 
         auto &gun = primary_gun();
+        gun.validate();
         celeritas::inp::OpticalPrimaryGenerator gen;
         gen.primaries = static_cast<celeritas::size_type>(gun.num_photons());
         gen.energy = celeritas::inp::MonoenergeticDistribution{gun.energy() / MeV};
-        gen.angle = celeritas::inp::IsotropicDistribution{};
-        // Celeritas builds one fixed source per run, so only the first
-        // configured gun position (not an added-position list) is used
-        auto const &pos = gun.position(0);
-        gen.shape = celeritas::inp::PointDistribution{
-            {pos.x() / cm, pos.y() / cm, pos.z() / cm}};
+        auto const &angular_mode = gun.angular_mode();
+        if (angular_mode == "fixed")
+        {
+            auto const dir = gun.direction().unit();
+            gen.angle = celeritas::inp::MonodirectionalDistribution{
+                {dir.x(), dir.y(), dir.z()}};
+        }
+        else
+        {
+            gen.angle = celeritas::inp::IsotropicDistribution{};
+        }
+        auto const &spatial_mode = gun.spatial_mode();
+        if (spatial_mode == "uniform_box")
+        {
+            auto const &lower = gun.box_lower();
+            auto const &upper = gun.box_upper();
+            gen.shape = celeritas::inp::UniformBoxDistribution{
+                {lower.x() / cm, lower.y() / cm, lower.z() / cm},
+                {upper.x() / cm, upper.y() / cm, upper.z() / cm}};
+        }
+        else
+        {
+            CELER_VALIDATE(gun.num_positions() <= 1,
+                           << "Multiple point-source coordinates are not "
+                              "supported by direct Celeritas optical-gun "
+                              "generation; use spatialMode uniform_box or "
+                              "LEGEND_CELER_OFFLOAD_MODE=optical-track");
+            // A point distribution uses the first configured position
+            auto const &pos = gun.position(0);
+            gen.shape = celeritas::inp::PointDistribution{
+                {pos.x() / cm, pos.y() / cm, pos.z() / cm}};
+        }
 
         optical.generator = std::move(gen);
         result.optical = std::move(optical);
