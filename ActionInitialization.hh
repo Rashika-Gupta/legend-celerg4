@@ -31,6 +31,8 @@
 // Geant4
 #include "G4VUserActionInitialization.hh"
 
+#include "corecel/Types.hh"
+
 #include "DetectorConstruction.hh"
 #include "OpticalOffloadMode.hh"
 
@@ -44,8 +46,11 @@ namespace legend
   {
   public:
     ActionInitialization(SensitiveDetectorType detector_type,
-                         OpticalOffloadMode offload_mode)
-        : detector_type_(detector_type), offload_mode_(offload_mode)
+                         OpticalOffloadMode offload_mode,
+                         celeritas::size_type num_track_slots)
+        : detector_type_(detector_type)
+        , offload_mode_(offload_mode)
+        , num_track_slots_(num_track_slots)
     {
     }
 
@@ -58,6 +63,7 @@ namespace legend
   private:
     SensitiveDetectorType detector_type_;
     OpticalOffloadMode offload_mode_;
+    celeritas::size_type num_track_slots_;
   };
 
   //---------------------------------------------------------------------------//

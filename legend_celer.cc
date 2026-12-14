@@ -55,11 +55,10 @@ namespace
                << "  LEGEND_CELER_OFFLOAD_MODE=optical-track|optical-gun "
                   "(default optical-track)"
                << G4endl
-               << "  LEGEND_NUM_THREADS=<n>    worker threads (default: "
-                  "hardware concurrency)"
+               << "  LEGEND_NUM_THREADS=<n>    worker threads (default: 1)"
                << G4endl
                << "  LEGEND_NUM_TRACK_SLOTS=<n> Celeritas optical track "
-                  "capacity (default 65536)"
+                  "capacity (default 1024)"
                << G4endl
                << "  CELER_DISABLE=1            transport photons in Geant4"
                << G4endl;
@@ -114,8 +113,9 @@ int main(int argc, char **argv)
     // Determine the number of threads to use for the run manager
     std::string const num_threads_env = celeritas::getenv("LEGEND_NUM_THREADS");
     int const num_threads = num_threads_env.empty()
-                                ? static_cast<int>(G4Threading::G4GetNumberOfCores())
+                                ? 1
                                 : std::stoi(num_threads_env);
+    CELER_VALIDATE(num_threads > 0, << "number of threads must be positive");
     std::unique_ptr<G4RunManager> run_manager{G4RunManagerFactory::CreateRunManager(
         num_threads == 1 ? G4RunManagerType::Serial : G4RunManagerType::MT)};
     if (num_threads > 1)
@@ -146,7 +146,8 @@ int main(int argc, char **argv)
     run_manager->SetUserInitialization(
         new legend::DetectorConstruction(parser.get(), detector_type));
     run_manager->SetUserInitialization(
-        new legend::ActionInitialization(detector_type, offload_mode));
+        new legend::ActionInitialization(
+            detector_type, offload_mode, setup_input.num_track_slots));
     run_manager->Initialize();
 
 #if LEGEND_USE_GEANT4_VIS

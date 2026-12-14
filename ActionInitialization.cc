@@ -19,7 +19,8 @@ namespace legend
 
     void ActionInitialization::BuildForMaster() const
     {
-        SetUserAction(new RunAction(detector_type_, offload_mode_));
+        SetUserAction(
+            new RunAction(detector_type_, offload_mode_, num_track_slots_));
         new PrimaryGeneratorAction(detector_type_, offload_mode_);
     }
 
@@ -28,7 +29,8 @@ namespace legend
     void ActionInitialization::Build() const
     {
         SetUserAction(new PrimaryGeneratorAction(detector_type_, offload_mode_));
-        SetUserAction(new RunAction(detector_type_, offload_mode_));
+        SetUserAction(
+            new RunAction(detector_type_, offload_mode_, num_track_slots_));
         SetUserAction(new EventAction(offload_mode_));
         SetUserAction(new TrackingAction());
     }
