@@ -30,10 +30,10 @@ namespace legend
         params->SetProcessActivation("Cerenkov", false);
         params->SetProcessActivation("Scintillation", true);
         params->SetProcessActivation("OpAbsorption", true);
-        params->SetProcessActivation("OpRayleigh", false);
+        params->SetProcessActivation("OpRayleigh", true);
         params->SetProcessActivation("OpBoundary", true);
         params->SetBoundaryInvokeSD(true);
-        params->SetProcessActivation("OpWLS", false);
+        params->SetProcessActivation("OpWLS", true);
         params->SetProcessActivation("OpMieHG", false);
         RegisterPhysics(new G4OpticalPhysics());
     }
