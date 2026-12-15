@@ -1,0 +1,7 @@
+{
+    "inline_singletons": "none",
+    "inline_childless": true,
+    "explicit_interior_threshold": 2,
+    "verbose_volumes": true,
+    "verbose_structure": true
+}
