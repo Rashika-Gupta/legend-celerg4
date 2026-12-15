@@ -35,6 +35,9 @@
 #include "corecel/sys/ScopedProfiling.hh"
 #include "geocel/GeantUtils.hh"
 #include "corecel/io/Logger.hh"
+#include "corecel/sys/Stopwatch.hh"
+#include "accel/TimeOutput.hh"
+#include "corecel/sys/ScopedProfiling.hh"
 
 namespace legend
 {
@@ -156,6 +159,7 @@ namespace legend
 
         if (celeritas::SharedParams::GetMode() != celeritas::OffloadMode::enabled)
         {
+            celeritas::ScopedProfiling profile_this{"optical-gun-setup"};
             return;
         }
         celeritas::ScopedProfiling profile_this{"setup"};
@@ -226,6 +230,7 @@ namespace legend
      */
     void CelerOpticalGunRunner::GenerateAndTransport(int event_id)
     {
+        celeritas::Stopwatch get_time;
         CELER_EXPECT(event_id >= 0);
         CELER_VALIDATE(local_state.state && local_state.transporter && local_state.generator,
                        << "Celeritas optical-gun state is not initialized");
@@ -240,7 +245,7 @@ namespace legend
         (*local_state.transporter)(*local_state.state);
 
         // Sampling runs in the generate action inside the transporter, not in insert()
-        auto const times = local_state.transporter->exchange_action_times(
+        auto const times = local_state.transporter->get_action_times(
             *local_state.state->aux());
         for (auto const &[label, seconds] : times)
         {
@@ -250,6 +255,7 @@ namespace legend
                        << " time " << seconds << " s" << G4endl;
             }
         }
+        shared_.timer()->RecordEventTime(get_time());
     }
 
     //---------------------------------------------------------------------------//
@@ -266,6 +272,9 @@ namespace legend
         // Release stream-local state before the master destroys shared data.
         if (!G4Threading::IsMultithreadedApplication() || G4Threading::IsWorkerThread())
         {
+            shared_.timer()->RecordActionTime(
+                local_state.transporter->get_action_times(*local_state.state->aux()));
+
             if (local_state.state && local_state.generator)
             {
                 auto counters = local_state.state->accum();

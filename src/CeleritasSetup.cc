@@ -172,6 +172,7 @@ namespace legend
     {
         celeritas::SetupOptions result;
         result.sd.enabled = false;
+        result.action_times = true;
         result.make_along_step = celeritas::UniformAlongStepFactory();
         result.output_file = input.diagnostics_file;
 
