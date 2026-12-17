@@ -32,7 +32,7 @@
 // Local
 #include "FiberSensitiveDetector.hh"
 #include "SipmSensitiveDetector.hh"
-
+#include "SipmSurface.hh"
 namespace legend
 {
     //---------------------------------------------------------------------------//
@@ -84,7 +84,7 @@ namespace legend
     {
         auto *world = parser_->GetWorldVolume();
         CELER_ENSURE(world);
-        this->set_sipm_reflectivity_to_zero();
+        SetEffectiveSipmEfficiency();
         return world;
     }
 
@@ -113,54 +113,6 @@ namespace legend
         CELER_ASSERT_UNREACHABLE();
     }
 
-    /*!
-     * Set the reflectivity of all SiPM silicon surfaces to zero.
-     */
-    void DetectorConstruction::set_sipm_reflectivity_to_zero()
-    {
-        auto const *surfaces = G4SurfaceProperty::GetSurfacePropertyTable();
-        CELER_VALIDATE(surfaces, << "Geant4 surface-property table is unavailable");
-
-        std::size_t changed = 0;
-        for (auto *property : *surfaces)
-        {
-            auto *surface = dynamic_cast<G4OpticalSurface *>(property);
-            if (!surface || surface->GetName().find("sipm_silicon") == std::string::npos)
-            {
-                continue;
-            }
-
-            auto *mpt = surface->GetMaterialPropertiesTable();
-            if (!mpt)
-                continue;
-
-            auto *real = mpt->GetProperty("REALRINDEX");
-            auto *imag = mpt->GetProperty("IMAGINARYRINDEX");
-            if (!real && !imag)
-                continue;
-
-            auto const *source = real ? real : imag;
-            std::vector<G4double> energies;
-            for (std::size_t i = 0; i < source->GetVectorLength(); ++i)
-                energies.push_back(source->Energy(i));
-
-            if (real)
-                mpt->RemoveProperty("REALRINDEX");
-            if (imag)
-                mpt->RemoveProperty("IMAGINARYRINDEX");
-            if (mpt->GetProperty("REFLECTIVITY"))
-                mpt->RemoveProperty("REFLECTIVITY");
-
-            mpt->AddProperty(
-                "REFLECTIVITY", energies,
-                std::vector<G4double>(energies.size(), 0));
-            ++changed;
-        }
-
-        CELER_LOG(warning)
-            << "Set reflectivity to zero on " << changed
-            << " SiPM silicon surfaces; this is a diagnostic approximation";
-    }
     //---------------------------------------------------------------------------//
     /*!
      * Attach the SiPM detector to the GDML optical-detector channels.

@@ -48,13 +48,14 @@ set(legend_celer_sources
   src/RunAction.cc
   src/TrackingAction.cc
   src/SipmSensitiveDetector.cc
+  src/SipmSurface.cc
 )
 
 #----------------------------------------------------------------------------
 # Add the executable, and link it to the Geant4 libraries
 #
 add_executable(legend_celer legend_celer.cc ${legend_celer_sources})
-target_include_directories(legend_celer PRIVATE ${PROJECT_SOURCE_DIR/src})
+target_include_directories(legend_celer PRIVATE ${PROJECT_SOURCE_DIR}/src)
 
 #----------------------------------------------------------------------------
 # Link Celeritas libraries
